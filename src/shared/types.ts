@@ -70,7 +70,18 @@ export type Me = {
   profile: SkinProfile | null;
   counts: { checksThisMonth: number; saved: number };
   aiEnabled: boolean;
+  plan: Plan;
 };
+export type Plan = {
+  /** When Premium ends, or null on the free plan. */
+  premiumUntil: string | null;
+  /** AI explanations written this month. Only counted on the free plan. */
+  explanationsUsed: number;
+  /** Whether this account can pay right now. The shared demo account never can. */
+  checkout: 'ready' | 'not_set_up' | 'demo';
+};
+/** `none` means there was no unfinished payment to look at. */
+export type PaymentResult = { result: 'paid' | 'pending' | 'failed' | 'none' };
 export type Check = {
   id: string;
   product: ProductSummary;
@@ -80,4 +91,9 @@ export type Check = {
 };
 export type ProductCheck = { product: Product; analysis: Analysis; saved: boolean };
 export type Alternative = { product: ProductSummary; verdict: Verdict; score: number; helps: Concern[] };
-export type Explanation = { text: string; source: 'ai' | 'rules' };
+export type Explanation = {
+  text: string;
+  source: 'ai' | 'rules';
+  /** The free AI explanations for this month are used up, so this is the rule-based text. */
+  limitReached?: boolean;
+};

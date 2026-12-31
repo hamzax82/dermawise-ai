@@ -2,10 +2,17 @@
  * End-to-end API test. Needs a running server and database:
  *   npm start            (in one terminal)
  *   npm run test:api     (in another; set API_URL if the port is not 8081)
- * It creates two throwaway accounts and deletes them at the end.
+ * It creates two throwaway accounts and deletes them at the end. It never makes a paid AI call.
  */
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
+
+import { eq } from 'drizzle-orm';
+
+import { aiUsage, getDb, users } from '../src/server/db';
+import { PREMIUM } from '../src/shared/constants';
+
+process.loadEnvFile('.env');
 
 const BASE = process.env.API_URL ?? 'http://localhost:8081';
 const run = Date.now().toString(36);
@@ -23,6 +30,7 @@ const account = (who: string) => ({ name: `Test ${who}`, email: `test-${who}-${r
 
 after(async () => {
   for (const who of ['a', 'b']) if (tokens[who]) await call('DELETE', '/me', { as: who });
+  await getDb().$client.end();
 });
 
 let productId = '';
@@ -69,6 +77,7 @@ test('every private route rejects anonymous requests', async () => {
     ['GET', '/me'], ['DELETE', '/me'], ['PUT', '/profile'], ['GET', '/products'], ['POST', '/products'], ['GET', '/products/barcode/12345678'],
     ['GET', `/products/${id}/alternatives`], ['POST', `/products/${id}/explain`], ['GET', '/checks'], ['POST', '/checks'], ['DELETE', '/checks'],
     ['GET', '/saved'], ['PUT', `/saved/${id}`], ['DELETE', `/saved/${id}`], ['GET', '/compare'],
+    ['POST', '/premium/checkout'], ['POST', '/premium/confirm'],
   ];
   const results = await Promise.all(routes.map(([m, p]) => call(m, p)));
   results.forEach((r, i) => assert.equal(r.status, 401, routes[i].join(' ')));
@@ -133,11 +142,15 @@ test('alternatives never include something the user avoids', async () => {
   );
 });
 
-test('explanation leads with the sensitivity', async () => {
+test('explanation leads with the sensitivity, even with no free AI explanations left', async () => {
+  // Using up the month's allowance first keeps the server from calling the paid AI service.
+  const db = getDb();
+  const [{ id: userId }] = await db.select({ id: users.id }).from(users).where(eq(users.email, account('a').email));
+  await db.insert(aiUsage).values({ userId, month: new Date().toISOString().slice(0, 7), used: PREMIUM.freeExplanations });
   const r = await call('POST', `/products/${privateId}/explain`, { as: 'a' });
   assert.equal(r.status, 200);
   assert.match(r.data.text, /avoid/i);
-  assert.ok(['ai', 'rules'].includes(r.data.source));
+  assert.equal(r.data.source, 'rules');
 });
 
 test('save, compare, history and counts', async () => {
@@ -153,6 +166,20 @@ test('save, compare, history and counts', async () => {
   assert.equal((await call('GET', '/saved', { as: 'a' })).data.length, 1);
   await call('DELETE', '/checks', { as: 'a' });
   assert.equal((await call('GET', '/checks', { as: 'a' })).data.length, 0);
+});
+
+test('a new account is on the free plan and cannot make itself Premium', async () => {
+  const { plan } = (await call('GET', '/me', { as: 'a' })).data;
+  assert.equal(plan.premiumUntil, null);
+  assert.equal((await call('POST', '/premium/confirm', { as: 'a' })).data.result, 'none');
+  if (plan.checkout === 'not_set_up') assert.equal((await call('POST', '/premium/checkout', { as: 'a', body: {} })).status, 503);
+  assert.equal((await call('GET', '/me', { as: 'a' })).data.plan.premiumUntil, null);
+});
+
+test('the payment return page only opens the app', async () => {
+  const go = (to: string) => fetch(`${BASE}/api/premium/return?to=${encodeURIComponent(to)}`, { redirect: 'manual' });
+  assert.equal((await go('dermawise://premium')).headers.get('location'), 'dermawise://premium');
+  for (const to of ['https://example.com', '//example.com', 'javascript:alert(1)', '']) assert.equal((await go(to)).status, 400, to);
 });
 
 test('signing out ends that session, and deleting an account ends all of them', async () => {

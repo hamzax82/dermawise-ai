@@ -4,6 +4,7 @@ import { requireUser } from '@/server/auth';
 import { checks, getDb, savedProducts, users } from '@/server/db';
 import { aiEnabled } from '@/server/explain';
 import { route } from '@/server/http';
+import { getPlan } from '@/server/premium';
 import { getProfile } from '@/server/products';
 import type { Me } from '@/shared/types';
 
@@ -12,12 +13,13 @@ export const GET = route(async (request): Promise<Me> => {
   const db = getDb();
   const now = new Date();
   const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const [profile, [month], [saved]] = await Promise.all([
+  const [profile, [month], [saved], plan] = await Promise.all([
     getProfile(user.id),
     db.select({ n: count() }).from(checks).where(and(eq(checks.userId, user.id), gte(checks.checkedAt, monthStart))),
     db.select({ n: count() }).from(savedProducts).where(eq(savedProducts.userId, user.id)),
+    getPlan(user),
   ]);
-  return { user, profile, counts: { checksThisMonth: month.n, saved: saved.n }, aiEnabled: aiEnabled() };
+  return { user, profile, counts: { checksThisMonth: month.n, saved: saved.n }, aiEnabled: aiEnabled(), plan };
 });
 
 /** Deletes the account and, through cascades, everything attached to it. */

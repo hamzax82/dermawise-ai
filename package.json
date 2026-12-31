@@ -3,7 +3,6 @@
   "version": "1.0.0",
   "main": "expo-router/entry",
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
     "@expo-google-fonts/sora": "^0.4.2",
     "@expo/ui": "~58.2.1",
@@ -60,7 +59,9 @@
     "db:setup": "npm run db:migrate && npm run db:seed",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test tests/analyze.test.ts",
-    "test:api": "tsx --test tests/api.test.ts"
+    "test:api": "tsx --test tests/api.test.ts",
+    "test:premium": "tsx --test tests/premium.test.ts",
+    "test:ai": "tsx --test tests/explain.test.ts"
   },
   "private": true
 }

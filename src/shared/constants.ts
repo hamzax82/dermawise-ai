@@ -70,3 +70,6 @@ export const CATEGORY_KEYS = keys(CATEGORIES);
 
 export const DISCLAIMER =
   'DermaWise supports informed decisions. It cannot guarantee a product will never irritate your skin, and it does not replace advice from a dermatologist.';
+
+/** The paid plan. One payment buys one period and nothing renews by itself. */
+export const PREMIUM = { priceRupees: 299, days: 30, freeExplanations: 5 } as const;

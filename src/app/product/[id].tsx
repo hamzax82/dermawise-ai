@@ -5,7 +5,7 @@ import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { useMe } from '@/lib/session';
-import { CATEGORIES, CONCERNS } from '@/shared/constants';
+import { CATEGORIES, CONCERNS, PREMIUM } from '@/shared/constants';
 import type { Alternative, AnalyzedIngredient, Explanation, ProductCheck } from '@/shared/types';
 import {
   Button,
@@ -139,8 +139,13 @@ const Line = ({ label, value, tint }: { label: string; value: string; tint: stri
 function Compatibility(check: ProductCheck) {
   const { product, analysis: a } = check;
   const [showSteps, setShowSteps] = useState(false);
+  const client = useQueryClient();
   const ai = useMe().data?.aiEnabled;
-  const explain = useMutation({ mutationFn: () => api<Explanation>('POST', `/products/${product.id}/explain`) });
+  const explain = useMutation({
+    mutationFn: () => api<Explanation>('POST', `/products/${product.id}/explain`),
+    // It may have used one of this month's free AI explanations.
+    onSuccess: () => client.invalidateQueries({ queryKey: ['me'] }),
+  });
   const strong = a.irritants.filter((i) => i.severity > 1);
 
   if (a.verdict === 'unknown') {
@@ -218,12 +223,18 @@ function Compatibility(check: ProductCheck) {
                   ? 'Written by AI from the findings on this page. AI can make mistakes.'
                   : 'Written from the findings on this page.'}
               </Txt>
+              {explain.data.limitReached ? (
+                <>
+                  <Txt kind="small">You have used your {PREMIUM.freeExplanations} free AI explanations this month, so this one was written without AI.</Txt>
+                  <Button title="See Premium" kind="secondary" onPress={() => router.push('/premium')} />
+                </>
+              ) : null}
             </Card>
           ) : (
             <>
               <Button title="Explain this result" busy={explain.isPending} onPress={() => explain.mutate()} />
               {ai ? (
-                <Txt kind="small">Uses AI. Your skin type, goals and ingredients to avoid are sent to Anthropic’s Claude, without your name or email.</Txt>
+                <Txt kind="small">Uses AI. Your skin type, goals and ingredients to avoid are sent through OpenRouter to Meta’s Muse Ember model, without your name or email.</Txt>
               ) : null}
               <ErrorText>{explain.error?.message}</ErrorText>
             </>

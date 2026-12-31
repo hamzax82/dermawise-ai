@@ -83,6 +83,7 @@ function Navigator() {
         <Stack.Screen name="history" />
         <Stack.Screen name="skin-profile" />
         <Stack.Screen name="about" />
+        <Stack.Screen name="premium" />
       </Stack.Protected>
       <Stack.Protected guard={needsProfile} redirectTo={landing}>
         <Stack.Screen name="onboarding" />

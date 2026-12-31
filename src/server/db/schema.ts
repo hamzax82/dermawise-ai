@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean, index, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
+  boolean, index, integer, jsonb, pgEnum, pgTable, primaryKey, smallint, text, timestamp, uniqueIndex, uuid,
 } from 'drizzle-orm/pg-core';
 
 import { CATEGORY_KEYS, SKIN_TYPE_KEYS, type Concern, type Sensitivity, type SkinType } from '../../shared/constants';
@@ -110,3 +110,28 @@ export const explanations = pgTable('explanations', {
   primaryKey({ columns: [t.userId, t.productId] }),
   index('explanations_product_idx').on(t.productId),
 ]).enableRLS();
+
+export const paymentStatusEnum = pgEnum('payment_status', ['pending', 'paid', 'failed']);
+
+/** One row per checkout. A user is Premium while the latest `premium_until` of their paid rows is ahead of now. */
+export const payments = pgTable('payments', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  userId: userId(),
+  /** Safepay's name for the payment, used to ask it whether the money arrived. */
+  tracker: text('tracker').notNull().unique(),
+  /** In paisa, the unit Safepay uses. */
+  amount: integer('amount').notNull(),
+  currency: text('currency').notNull(),
+  status: paymentStatusEnum('status').notNull().default('pending'),
+  paidAt: timestamp('paid_at', { withTimezone: true }),
+  premiumUntil: timestamp('premium_until', { withTimezone: true }),
+  createdAt,
+}, (t) => [index('payments_user_time_idx').on(t.userId, t.createdAt.desc())]).enableRLS();
+
+/** AI explanations written for a free account, counted per calendar month (UTC). */
+export const aiUsage = pgTable('ai_usage', {
+  userId: userId(),
+  /** Such as 2026-12. */
+  month: text('month').notNull(),
+  used: integer('used').notNull(),
+}, (t) => [primaryKey({ columns: [t.userId, t.month] })]).enableRLS();

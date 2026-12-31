@@ -26,7 +26,7 @@ export default function Profile() {
     },
   });
   if (!me?.profile) return <Loading />;
-  const { profile, user } = me;
+  const { profile, user, plan } = me;
   const avoids = [...profile.sensitivities.map((k) => SENSITIVITIES[k].label), ...profile.customSensitivities];
 
   return (
@@ -41,6 +41,7 @@ export default function Profile() {
         <Row label="Avoiding" value={avoids.join(', ') || 'Nothing'} />
         <Button title="Edit skin profile" onPress={() => router.push('/skin-profile')} />
       </Card>
+      <Button title={plan.premiumUntil ? 'Your Premium plan' : 'Upgrade to Premium'} kind="secondary" onPress={() => router.push('/premium')} />
       <Button title="How scoring works" kind="secondary" onPress={() => router.push('/about')} />
       <Button title="Sign out" kind="secondary" onPress={end} />
       <Button
@@ -50,7 +51,7 @@ export default function Profile() {
         onPress={() =>
           confirm(
             'Delete your account?',
-            'Your skin profile, history, saved products and products you added will be permanently removed.',
+            `Your skin profile, history, saved products and products you added will be permanently removed.${plan.premiumUntil ? ' Your remaining Premium days will be lost.' : ''}`,
             'Delete account',
             () => remove.mutate(),
           )

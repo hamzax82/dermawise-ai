@@ -35,11 +35,11 @@ export default function About() {
         title="Where AI fits in"
         body={
           ai
-            ? 'Fixed rules decide every result. AI only puts it into words when you tap Explain this result. Your skin type, goals and ingredients to avoid are sent to Anthropic’s Claude for that, without your name or email.'
+            ? 'Fixed rules decide every result. AI only puts it into words when you tap Explain this result. Your skin type, goals and ingredients to avoid are sent through OpenRouter to Meta’s Muse Ember model for that, without your name or email.'
             : 'Fixed rules decide every result and write the explanations. No information is sent to an AI service.'
         }
       />
-      <Part title="No paid placement" body="Alternatives are ranked by how well they fit your profile. Brands cannot pay to change a result." />
+      <Part title="No paid placement" body="Alternatives are ranked by how well they fit your profile. Neither a brand nor a Premium plan can change a result." />
       <Part
         title="Product data"
         body="Products come from Open Beauty Facts, a free database built by volunteers. It can be out of date, so compare with the packaging."
